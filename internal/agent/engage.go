@@ -262,39 +262,49 @@ func (s *Supervisor) wakeQuiets(ctx context.Context) {
 		// it was already answered (an @mention during the quiet), only a
 		// "then" still calls for a turn.
 		answered := spoke && !s.queue.claim(msg.ID, now)
-		if msg.ID == 0 || (q.Then == "" && (!spoke || answered)) {
-			continue
-		}
 		// The run answers what was said meanwhile as whoever said it: the
-		// owner's quiet never lends their trust to someone else's words.
+		// owner's quiet never lends their trust to someone else's words,
+		// and someone else's "then" never runs with the owner's.
 		asker, owner := q.Asker, q.Owner
+		wake := *q
 		if spoke && msg.Author != q.Asker {
 			asker, owner = msg.Author, msg.Author == s.owner
+			if owner && !q.Owner && q.Then != "" {
+				s.Log.Info("quiet: dropping a guest's then from the owner's wake", "key", key)
+				wake.Then = ""
+			}
+		}
+		if msg.ID == 0 && wake.Then != "" {
+			s.Log.Info("quiet: no message from its asker left to wake on", "key", key)
+		}
+		if msg.ID == 0 || (wake.Then == "" && (!spoke || answered)) {
+			continue
 		}
 		s.enqueue(ctx, Ask{Msg: msg, Chan: q.Chan, Thread: q.Thread, Key: key, Asker: asker, Owner: owner,
-			FollowUp: true, Wake: q})
+			FollowUp: true, Wake: &wake})
 	}
 }
 
 // sinceQuiet finds what a wake run answers: the newest message a person
-// wrote during the quiet (spoke), else the newest message there.
+// wrote during the quiet (spoke), else the newest one the quiet's asker
+// wrote there, since the run is framed as their ask.
 func (s *Supervisor) sinceQuiet(q *Quiet) (client.Message, bool) {
-	var last, said client.Message
+	var asked, said client.Message
 	for _, m := range s.conversation(q.Chan, q.Thread) {
-		if m.ID == 0 || m.Deleted {
+		if m.ID == 0 || m.Deleted || !m.Sec.Trusted() || m.FromAgent() || m.Via != "" || s.Chat.User(m.Author).Bot {
 			continue
 		}
-		if m.ID > last.ID {
-			last = m
+		if m.Author == q.Asker && m.ID > asked.ID {
+			asked = m
 		}
-		if m.ID > q.After && m.ID > said.ID && m.Sec.Trusted() && !m.FromAgent() && m.Via == "" && !s.Chat.User(m.Author).Bot {
+		if m.ID > q.After && m.ID > said.ID {
 			said = m
 		}
 	}
 	if said.ID != 0 {
 		return said, true
 	}
-	return last, false
+	return asked, false
 }
 
 // conversation is the recent messages of a thread, or of a channel's top
