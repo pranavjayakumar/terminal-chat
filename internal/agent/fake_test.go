@@ -206,9 +206,14 @@ func (f *fakeChat) SendAgentStatus(ch, thread uint64, state, status, preview str
 
 // say delivers a message from someone, as the server would.
 func (f *fakeChat) say(author uint64, ch, thread uint64, body string, age time.Duration) client.Message {
+	return f.sayAgent(author, "", ch, thread, body, age)
+}
+
+// sayAgent is say posted by author's agent handle (none when "").
+func (f *fakeChat) sayAgent(author uint64, agent string, ch, thread uint64, body string, age time.Duration) client.Message {
 	f.mu.Lock()
 	f.nextID++
-	m := client.Message{Message: proto.Message{ID: f.nextID, Chan: ch, Author: author, Thread: thread, Body: body, Time: time.Now().Add(-age).UnixMilli()}}
+	m := client.Message{Message: proto.Message{ID: f.nextID, Chan: ch, Author: author, Thread: thread, Body: body, Agent: agent, Time: time.Now().Add(-age).UnixMilli()}}
 	f.msgs = append(f.msgs, m)
 	f.mu.Unlock()
 	f.updates <- client.Update{New: []client.Message{m}, Msgs: map[uint64]bool{ch: true}}

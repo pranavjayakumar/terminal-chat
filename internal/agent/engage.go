@@ -163,6 +163,8 @@ type Quiet struct {
 	Then    string `json:"then,omitempty"` // what to do when it ends
 	Asker   uint64 `json:"asker"`
 	Owner   bool   `json:"owner,omitempty"`
+	Msg     uint64 `json:"msg,omitempty"` // the ask that started it
+	Via     string `json:"via,omitempty"` // that ask's agent handle
 }
 
 // MaxQuietMinutes caps a quiet.
@@ -183,7 +185,7 @@ func (s *Supervisor) startQuiet(a Ask, minutes int, then string) {
 		after = max(after, m.ID)
 	}
 	q := &Quiet{Chan: a.Chan, Thread: a.Thread, Minutes: minutes, Until: s.Now().Add(time.Duration(minutes) * time.Minute).UnixMilli(),
-		After: after, Then: then, Asker: a.Asker, Owner: a.Owner}
+		After: after, Then: then, Asker: a.Asker, Owner: a.Owner, Msg: a.Msg.ID, Via: a.Via}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.quiets[a.Key] = q
@@ -265,7 +267,10 @@ func (s *Supervisor) wakeQuiets(ctx context.Context) {
 		// The run answers what was said meanwhile as whoever said it: the
 		// owner's quiet never lends their trust to someone else's words,
 		// and someone else's "then" never runs with the owner's.
-		asker, owner := q.Asker, q.Owner
+		asker, owner, via := q.Asker, q.Owner, ""
+		if !spoke {
+			via = q.Via
+		}
 		wake := *q
 		if spoke && msg.Author != q.Asker {
 			asker, owner = msg.Author, msg.Author == s.owner
@@ -280,21 +285,30 @@ func (s *Supervisor) wakeQuiets(ctx context.Context) {
 		if msg.ID == 0 || (wake.Then == "" && (!spoke || answered)) {
 			continue
 		}
-		s.enqueue(ctx, Ask{Msg: msg, Chan: q.Chan, Thread: q.Thread, Key: key, Asker: asker, Owner: owner,
+		s.enqueue(ctx, Ask{Msg: msg, Chan: q.Chan, Thread: q.Thread, Key: key, Asker: asker, Via: via, Owner: owner,
 			FollowUp: true, Wake: &wake})
 	}
 }
 
 // sinceQuiet finds what a wake run answers: the newest message a person
-// wrote during the quiet (spoke), else the newest one the quiet's asker
-// wrote there, since the run is framed as their ask.
+// wrote during the quiet (spoke), else the ask that started the quiet,
+// since the run is framed as that ask. That ask may be another person's
+// agent's post: it was already accepted with exactly the quiet's trust.
+// Quiets saved before Msg was recorded fall back to the asker's newest
+// message.
 func (s *Supervisor) sinceQuiet(q *Quiet) (client.Message, bool) {
 	var asked, said client.Message
 	for _, m := range s.conversation(q.Chan, q.Thread) {
-		if m.ID == 0 || m.Deleted || !m.Sec.Trusted() || m.FromAgent() || m.Via != "" || s.Chat.User(m.Author).Bot {
+		if m.ID == 0 || m.Deleted {
 			continue
 		}
-		if m.Author == q.Asker && m.ID > asked.ID {
+		if q.Msg != 0 && m.ID == q.Msg && m.Author == q.Asker && m.Sec.Trusted() {
+			asked = m
+		}
+		if !m.Sec.Trusted() || m.FromAgent() || m.Via != "" || s.Chat.User(m.Author).Bot {
+			continue
+		}
+		if q.Msg == 0 && m.Author == q.Asker && m.ID > asked.ID {
 			asked = m
 		}
 		if m.ID > q.After && m.ID > said.ID {

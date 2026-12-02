@@ -240,11 +240,12 @@ func (s *Supervisor) busyKey(key string) bool {
 // with args, and waits for the run to end.
 func quietRun(t *testing.T, h *harness, root uint64, args map[string]any) {
 	t.Helper()
-	quietRunAs(t, h, ownerID, root, args)
+	quietRunAs(t, h, ownerID, "", root, args)
 }
 
-// quietRunAs is quietRun with who asking for the quiet.
-func quietRunAs(t *testing.T, h *harness, who, root uint64, args map[string]any) {
+// quietRunAs is quietRun with who asking for the quiet, through their
+// agent handle when agent isn't "".
+func quietRunAs(t *testing.T, h *harness, who uint64, agent string, root uint64, args map[string]any) {
 	t.Helper()
 	block := make(chan struct{})
 	h.run.reply = func(req runner.Request, on func(runner.Event)) (runner.Result, error) {
@@ -258,7 +259,7 @@ func quietRunAs(t *testing.T, h *harness, who, root uint64, args map[string]any)
 		return runner.Result{Session: req.Session, Text: "hey"}, nil
 	}
 	posts := len(h.chat.posts())
-	h.chat.say(who, general, root, "@rocky be quiet for a bit, then say hey", 0)
+	h.chat.sayAgent(who, agent, general, root, "@rocky be quiet for a bit, then say hey", 0)
 	if r := h.callIn(general, mcp.ToolQuiet, args); r.Error {
 		t.Fatal(r.Text)
 	}
