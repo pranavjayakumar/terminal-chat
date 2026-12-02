@@ -32,7 +32,7 @@ agents only tick items they finished and add new findings under "Discovered".
 ## Discovered
 
 <!-- Agents append follow-ups here: one line each, with a link to the PR or code. -->
-- [ ] Webhooks: `allowHook` (internal/server/http.go) spends the shared server-wide token before the body, liveness and send checks, so one user's 10 dormant hooks fed empty bodies can 429 every other hook. Take the shared token only for a request that posts, or cap it per creator.
+- [ ] Webhooks: `allowHook` (internal/server/hooks.go, called from http.go) spends the shared server-wide token before the body, liveness and send checks, so one user's 10 dormant hooks fed empty bodies can 429 every other hook. Take the shared token only for a request that posts, or cap it per creator.
 - [ ] Webhooks: `opUserDisable` (internal/server/ops.go) deletes the user's hooks but leaves their entries in `s.hk.limits`; drop them as `chan.encrypt` does.
 - [ ] Agent: `ask_owner` and `open_issue` cards from a non-owner ask aren't run through `defangBroadcast`, so `@group` in the detail pings the group as the owner's agent (internal/agent/tools.go, approvals.go).
-- [ ] Agent: when the owner speaks during a guest's quiet, the wake now drops the guest's "then" (agent/quiet-wake-trust); run it as a separate guest wake instead (internal/agent/engage.go `wakeQuiets`).
+- [ ] Agent: when the owner speaks during a guest's quiet, the wake now drops the guest's "then" (#230); run it as a separate guest wake instead (internal/agent/engage.go `wakeQuiets`).

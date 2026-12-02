@@ -698,8 +698,8 @@ and one status row. Code: `internal/tui/agent.go` (icons, state), `agentlive.go`
   and past that limit their follow-ups don't run at all. Only an @mention restarts the `MaxFollowUps`
   (20) count of a conversation. A wake answers what someone said during the quiet as that person's ask,
   never with the trust of whoever asked for the quiet; when that person is the owner and the quiet was
-  someone else's, the wake drops the quiet's "then". With nobody speaking, the wake's ask is the newest
-  message the quiet's asker wrote there, never an agent's or `tc mcp` post.
+  someone else's, the wake drops the quiet's "then". With nobody speaking, the wake's ask is the message
+  that asked for the quiet (possibly the asker's own agent's post), never another agent's or `tc mcp` post.
 - **Others' asks** (harness, `internal/agent`; nothing in tc draws them). An ask by anyone but the owner:
   runs in Talk from `<agent home>/guest` (only a link to the skills; files in the working directory are
   readable without a prompt) and, in any mode, with deny rules for `memory/`, `state/`, `dream/` and
