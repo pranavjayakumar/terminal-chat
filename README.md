@@ -8,6 +8,20 @@ Team chat that lives in your terminal (and your herdr panes). One small binary, 
 - Pipe anything into chat: `make test 2>&1 | tc send '#backend'`
 - Voice huddles in any channel or DM, end-to-end encrypted where the channel is
 
+## Screenshots
+
+![A channel in tc: sidebar of channels and DMs, messages with reactions, a thread, a code block](assets/screenshots/chat.png)
+*A channel: unread counts and DMs in the sidebar, reactions, a thread, a code block, who's typing.*
+
+![A thread open next to its channel](assets/screenshots/thread.png)
+*`r` on a message opens its thread beside the channel.*
+
+![A voice huddle running in #backend](assets/screenshots/huddle.png)
+*A voice huddle in `#backend`: who's in it, who's talking, mute and leave.*
+
+![tc in a herdr pane next to a shell that pipes make test into a channel](assets/screenshots/herdr-pipe.png)
+*tc in a herdr pane: `make test 2>&1 | tc send '#backend'` in the shell lands in the channel as a code block.*
+
 ## Get started
 
 **Admin, once:** run a server on any machine your teammates can reach ([docs/DEPLOY.md](docs/DEPLOY.md)):
