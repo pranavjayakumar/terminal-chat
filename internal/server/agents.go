@@ -729,24 +729,6 @@ func keyIsAgent(ctx context.Context, q querier, fp string) bool {
 	return a
 }
 
-// agentKeys are the keys owner's agent logs in with (at most one).
-func agentKeys(ctx context.Context, q querier, owner uint64) ([][]byte, error) {
-	rows, err := q.QueryContext(ctx, `SELECT pubkey FROM keys WHERE user = ? AND agent = 1`, owner)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out [][]byte
-	for rows.Next() {
-		var k []byte
-		if err := rows.Scan(&k); err != nil {
-			return nil, err
-		}
-		out = append(out, k)
-	}
-	return out, rows.Err()
-}
-
 // opAgentKey gives the caller's active agent its own SSH key, replacing any
 // earlier one. The key is never the owner: it logs in only as the agent.
 func (s *Server) opAgentKey(ctx context.Context, u proto.User, a proto.AgentKeyArgs) (any, error) {

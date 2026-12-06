@@ -12,10 +12,6 @@ import (
 	"github.com/skailama/tc/internal/sanitize"
 )
 
-// statusRows is the notice/typing row. It is always reserved so the log
-// doesn't jump when someone starts typing or a notice appears.
-const statusRows = 1
-
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return one
@@ -263,33 +259,6 @@ func window(n, sel, h int) (int, int) {
 		start = sel - h + 1
 	}
 	return start, min(start+h, n)
-}
-
-func (m *Model) switcherLines(w, h int) []string {
-	out := []string{fit(dropBidi(m.line.View()), w)}
-	if len(m.sw.shown) == 0 && h > 1 {
-		out = append(out, fit(m.st.dim.Render(" no matches"), w))
-	}
-	start, end := window(len(m.sw.shown), m.sw.sel, h-1)
-	for i := start; i < end; i++ {
-		it := m.sw.shown[i]
-		badge := ""
-		switch {
-		case it.mention:
-			badge = "@"
-		case it.unread > 0:
-			badge = strconv.Itoa(it.unread)
-		case it.ch == 0:
-			badge = "new"
-		}
-		l := " " + fit(truncate(it.label, w-strWidth(badge)-3), w-strWidth(badge)-3) + " " + badge + " "
-		if i == m.sw.sel {
-			out = append(out, fit(m.st.overlaySel.Render(fit(l, w)), w))
-		} else {
-			out = append(out, fit(l, w))
-		}
-	}
-	return padLines(out, w, h)
 }
 
 func (m *Model) searchLines(w, h int) []string {

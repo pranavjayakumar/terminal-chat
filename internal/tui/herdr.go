@@ -63,7 +63,8 @@ type (
 const notifyWindow, notifyEvery = alert.MentionWindow, alert.Every
 
 // shouldNotify is the mention-class trigger (DMs, mentions, highlights,
-// reminders, replies in my threads) for a message that passes eligible.
+// reminders, replies in my threads) for a message that passes
+// alert.Engine.Eligible.
 func (m *Model) shouldNotify(x proto.Message) bool { return m.al.ShouldNotify(x) }
 
 func (m *Model) notifyFor(news []client.Message) tea.Cmd {

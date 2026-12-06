@@ -19,7 +19,7 @@ import (
 // Notification policy (docs/research/NOTIFICATIONS-2026-10.md §2): per
 // channel levels, DND, quiet hours, content privacy and sound switches
 // decide whether an event pops up and with which sound. The trigger rules
-// (bots, trust, focus) stay in eligible.
+// (bots, trust, focus) stay in alert.Engine.Eligible.
 
 // NotifyBackend is the part of client.Client the notification settings
 // use; older fakes without it get the defaults.
@@ -182,14 +182,6 @@ func (m *Model) untilLabel(ms int64) string {
 
 // muted reports whether ch is at level off now (sidebar dims it).
 func (m *Model) muted(ch uint64) bool { return m.al.Prefs.Muted(ch, m.now()) }
-
-// eligible is the trigger rule every notification passes first: never
-// bots, my own messages (but my reminders), or the channel I'm looking at.
-func (m *Model) eligible(x proto.Message) bool { return m.al.Eligible(x) }
-
-// mentionClass: DMs, @mentions, highlights, my reminders, replies in my
-// threads.
-func (m *Model) mentionClass(x proto.Message) bool { return m.al.MentionClass(x) }
 
 // ---- huddle starts: rings and popups ----
 

@@ -497,14 +497,6 @@ func getMessage(ctx context.Context, q querier, id uint64) (proto.Message, error
 	return msgs[0], nil
 }
 
-// isMember reports whether u is currently a member of ch.
-func isMember(ctx context.Context, q querier, ch, u uint64) (bool, error) {
-	var n int
-	err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM membership WHERE chan = ? AND user = ? AND leave_seq IS NULL`, ch, u).Scan(&n)
-	return n > 0, err
-}
-
 // visibleEvents returns events in (since, h] that u may see (PROTOCOL.md §6
 // Visibility); e2e-only kinds (§13) only when e2e, agent kinds (§15) only
 // when agent. Keep in step with
