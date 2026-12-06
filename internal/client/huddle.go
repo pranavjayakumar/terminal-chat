@@ -882,6 +882,12 @@ type huddleKeys struct {
 // frames are still accepted (senders switch as soon as they verify it).
 const prevEpochGrace = 10 * time.Second
 
+func (k *huddleKeys) block(on bool) {
+	k.mu.Lock()
+	k.blocked = on
+	k.mu.Unlock()
+}
+
 // refresh catches up on the channel's chain and rotates when the current
 // epoch is stale, exactly as a text send does (sealWith), then forgets
 // cached keys so the next frame uses the fresh head.
