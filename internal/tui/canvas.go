@@ -31,7 +31,6 @@ type cstyle struct {
 
 func fgc(c rgb) cstyle              { return cstyle{fg: c, hasFg: true} }
 func fgb(c rgb) cstyle              { return cstyle{fg: c, hasFg: true, attr: aBold} }
-func bgc(c rgb) cstyle              { return cstyle{bg: c, hasBg: true} }
 func (s cstyle) on(c rgb) cstyle    { s.bg, s.hasBg = c, true; return s }
 func (s cstyle) with(a attr) cstyle { s.attr |= a; return s }
 

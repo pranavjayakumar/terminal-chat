@@ -271,15 +271,6 @@ func (m *Model) agentOfMsg(x client.Message) proto.Agent {
 	return proto.Agent{Handle: x.Agent, Owner: x.Author}
 }
 
-// agentByHandle is the active agent with handle h, or one that has left
-// (only its handle is known then).
-func (m *Model) agentByHandle(h string) proto.Agent {
-	if a, ok := m.ag.byName[strings.ToLower(h)]; ok {
-		return a
-	}
-	return proto.Agent{Handle: h}
-}
-
 // myAgent is my active agent.
 func (m *Model) myAgent() (proto.Agent, bool) {
 	a, ok := m.ag.byOwner[m.me.ID]

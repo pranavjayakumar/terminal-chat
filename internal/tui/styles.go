@@ -27,7 +27,7 @@ type styles struct {
 	reaction, reactionMine, replies lipgloss.Style
 	failed, pending                 lipgloss.Style
 	header, topic, status           lipgloss.Style
-	sideTitle, sideSection          lipgloss.Style
+	sideSection                     lipgloss.Style
 	sideItem, sideActive, sideUnrd  lipgloss.Style
 	badge, mentionBadge             lipgloss.Style
 	border, typing, pill            lipgloss.Style
@@ -100,7 +100,6 @@ func newStyles(color bool, prof termenv.Profile, th *theme) *styles {
 	s.header = fg(n().Bold(true), th.fg)
 	s.topic = q(n(), th.dim)
 	s.status = q(n(), th.dim)
-	s.sideTitle = fg(n().Bold(true), th.fg)
 	s.sideSection = q(n(), th.faint)
 	s.sideItem = q(n(), th.dim)
 	s.sideActive = fg(n().Bold(true), th.fg)

@@ -421,16 +421,3 @@ func (m *Model) updateCheckCmd() tea.Cmd {
 	}
 	return func() tea.Msg { return updateAvailMsg(check()) }
 }
-
-// sidebarTitle is "tc", plus the connection state when not online, else a
-// dim update hint when a newer release exists. fit() truncates it.
-func (m *Model) sidebarTitle() string {
-	title := m.st.sideTitle.Render("tc")
-	switch {
-	case m.status.State != client.Online || m.status.Stopped:
-		title += m.st.status.Render(" · " + m.statusText())
-	case m.newRelease != "":
-		title += m.st.status.Render(" · update " + sanitize.Line(m.newRelease))
-	}
-	return title
-}

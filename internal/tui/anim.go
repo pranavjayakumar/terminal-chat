@@ -66,9 +66,7 @@ type fxState struct {
 	sbFrom, sbTo int
 	sbAt         time.Time
 
-	paneAt   time.Time // thread pane opened or closed
-	paneOpen bool
-	paneW    int
+	paneAt time.Time // thread pane opened or closed
 
 	dialogAt time.Time
 

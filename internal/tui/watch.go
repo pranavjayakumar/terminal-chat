@@ -63,7 +63,6 @@ type watchUI struct {
 	// user /watch asked to leave our huddle for, once (asked again: go).
 	pairing bool
 	confirm uint64
-	left    uint64 // the huddle a /watch left
 }
 
 type (

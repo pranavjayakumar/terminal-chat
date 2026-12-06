@@ -106,16 +106,6 @@ func (m *Model) drawOverlay(c *canvas, g geo) {
 	m.drawLines(c, r.x0+2, r.y0+1, w, h, m.overlayLines(w, h))
 }
 
-// overlaySize is the text area the older overlays get, for their paging.
-func (m *Model) overlaySize() (int, int) {
-	r := m.dialogBox(110, m.h-2)
-	if r.x1-r.x0-4 < 10 || m.w < 50 {
-		r = m.inside(r)
-		return r.x1 - r.x0, r.y1 - r.y0
-	}
-	return r.x1 - r.x0 - 4, r.y1 - r.y0 - 2
-}
-
 func (m *Model) overlayLines(w, h int) []string {
 	switch m.mode {
 	case modeVerify:

@@ -95,9 +95,3 @@ func firstLine(s string) string {
 	}
 	return sanitize.Line(l)
 }
-
-// isReminder reports whether x is a delivered reminder in my notes.
-func (m *Model) isReminder(x proto.Message) bool {
-	v, ok := m.chanView(x.Chan)
-	return ok && client.IsReminder(x, m.me.ID, v.Channel)
-}
