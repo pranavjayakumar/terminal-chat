@@ -142,7 +142,7 @@ func Highlighted(body string, words []string) bool {
 	if len(words) == 0 {
 		return false
 	}
-	lb := strings.ToLower(outsideCode(body))
+	lb := strings.ToLower(OutsideCode(body))
 	for _, w := range words {
 		if containsWord(lb, strings.ToLower(w)) {
 			return true
@@ -151,10 +151,11 @@ func Highlighted(body string, words []string) bool {
 	return false
 }
 
-// outsideCode is body without its fenced code blocks, with the same fence
+// OutsideCode is body without its fenced code blocks, with the same fence
 // rule the renderer uses: a line starting with ``` opens or closes a block,
-// and a block left open runs to the end.
-func outsideCode(body string) string {
+// and a block left open runs to the end. A pasted package.json full of
+// "@alice/utils" isn't a mention.
+func OutsideCode(body string) string {
 	if !strings.Contains(body, "```") {
 		return body
 	}

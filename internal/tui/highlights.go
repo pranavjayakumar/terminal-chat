@@ -111,7 +111,7 @@ func (m *Model) concernsMe(body string) bool {
 // @mention, "*" when only a highlight word matched, blank otherwise.
 func (m *Model) concernMark(body string) string {
 	switch {
-	case client.Mentioned(outsideCode(body), m.mentionAs):
+	case client.Mentioned(client.OutsideCode(body), m.mentionAs):
 		return m.st.mentionMark.Render("▎")
 	case client.Highlighted(body, m.highlights):
 		return m.st.mentionMark.Render("*")
@@ -126,6 +126,3 @@ func joinWords(ss []string) string {
 	}
 	return strings.Join(out, ", ")
 }
-
-// outsideCode is body without its fenced code blocks (alert.OutsideCode).
-func outsideCode(body string) string { return alert.OutsideCode(body) }

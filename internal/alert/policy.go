@@ -141,27 +141,7 @@ func ChanTitle(v client.ChannelView, ok bool) string {
 // ConcernsMe is true for a body that @mentions one of names or contains one
 // of the highlight words. Mentions inside fenced code don't count.
 func ConcernsMe(body string, names, highlights []string) bool {
-	return client.Mentioned(OutsideCode(body), names) || client.Highlighted(body, highlights)
-}
-
-// OutsideCode is body without its fenced code blocks (the renderer's fence
-// rule): a pasted package.json full of "@alice/utils" isn't a mention.
-func OutsideCode(body string) string {
-	if !strings.Contains(body, "```") {
-		return body
-	}
-	var keep []string
-	in := false
-	for _, ln := range strings.Split(body, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(ln), "```") {
-			in = !in
-			continue
-		}
-		if !in {
-			keep = append(keep, ln)
-		}
-	}
-	return strings.Join(keep, "\n")
+	return client.Mentioned(client.OutsideCode(body), names) || client.Highlighted(body, highlights)
 }
 
 // FirstNonEmptyLine is the first line of s with text on it, sanitized.
