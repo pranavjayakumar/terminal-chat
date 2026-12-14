@@ -12,7 +12,7 @@ import (
 	"image/color"
 	"image/gif"
 	"image/jpeg"
-	"image/png"
+	_ "image/png" // registers PNG with image.Decode
 	"io"
 	"net/http"
 	"path/filepath"
@@ -175,13 +175,6 @@ func Fit(img image.Image, maxW, maxH int) *image.RGBA {
 		}
 	}
 	return dst
-}
-
-// PNG encodes img as PNG (for terminals that take only PNG).
-func PNG(img image.Image) ([]byte, error) {
-	var buf bytes.Buffer
-	err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&buf, img)
-	return buf.Bytes(), err
 }
 
 var _ = gif.Decode // registers GIF with image.Decode
