@@ -111,7 +111,7 @@ func (m *Model) concernOf(x client.Message) concern {
 		return cNone
 	}
 	switch {
-	case client.Mentioned(outsideCode(x.Body), m.mentionAs):
+	case client.Mentioned(client.OutsideCode(x.Body), m.mentionAs):
 		return cMention
 	case client.Highlighted(x.Body, m.highlights):
 		return cHighlight
