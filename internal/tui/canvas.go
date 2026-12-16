@@ -7,6 +7,8 @@ import (
 
 	"github.com/muesli/termenv"
 	"github.com/rivo/uniseg"
+
+	"github.com/skailama/tc/internal/screen"
 )
 
 type attr uint8
@@ -379,28 +381,7 @@ func applySGR(st, base cstyle, params string) cstyle {
 	return st
 }
 
-var ansi16 = [16]rgb{0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
-	0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff}
-
-func xterm256(n int) rgb {
-	switch {
-	case n < 16:
-		return ansi16[max(n, 0)]
-	case n < 232:
-		n -= 16
-		lv := func(v int) uint32 {
-			if v == 0 {
-				return 0
-			}
-			return uint32(55 + v*40)
-		}
-		return rgb(lv(n/36)<<16 | lv(n/6%6)<<8 | lv(n%6))
-	case n < 256:
-		v := uint32(8 + (n-232)*10)
-		return rgb(v<<16 | v<<8 | v)
-	}
-	return 0
-}
+func xterm256(n int) rgb { return rgb(screen.Xterm256(n)) }
 
 // nearest256 is the closest xterm color to c among 16–255 (the cube and the
 // grey ramp), so nearby dark surfaces stay distinct steps of the ramp

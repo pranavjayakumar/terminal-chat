@@ -305,7 +305,7 @@ func applySGR(st Style, params string) Style {
 				col = uint32(clamp8(num(i+2))<<16 | clamp8(num(i+3))<<8 | clamp8(num(i+4)))
 				i += 4
 			case 5:
-				col = xterm256(num(i + 2))
+				col = Xterm256(num(i + 2))
 				i += 2
 			default:
 				continue
@@ -316,13 +316,13 @@ func applySGR(st Style, params string) Style {
 				st.BG, st.A = col, st.A|HasBG
 			}
 		case n >= 30 && n <= 37:
-			st.FG, st.A = xterm256(n-30), st.A|HasFG
+			st.FG, st.A = Xterm256(n-30), st.A|HasFG
 		case n >= 90 && n <= 97:
-			st.FG, st.A = xterm256(n-90+8), st.A|HasFG
+			st.FG, st.A = Xterm256(n-90+8), st.A|HasFG
 		case n >= 40 && n <= 47:
-			st.BG, st.A = xterm256(n-40), st.A|HasBG
+			st.BG, st.A = Xterm256(n-40), st.A|HasBG
 		case n >= 100 && n <= 107:
-			st.BG, st.A = xterm256(n-100+8), st.A|HasBG
+			st.BG, st.A = Xterm256(n-100+8), st.A|HasBG
 		}
 	}
 	return st
@@ -333,7 +333,9 @@ func clamp8(n int) int { return min(max(n, 0), 255) }
 var ansi16 = [16]uint32{0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
 	0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff}
 
-func xterm256(n int) uint32 {
+// Xterm256 is the 0xRRGGBB color of xterm palette index n (0–255; other
+// values are black).
+func Xterm256(n int) uint32 {
 	switch {
 	case n < 16:
 		return ansi16[max(n, 0)]
