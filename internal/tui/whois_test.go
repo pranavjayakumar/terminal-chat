@@ -50,7 +50,7 @@ func TestWhoisShowsWhatTheClientKnows(t *testing.T) {
 		"last post 1h ago in #general",
 		"channels  2: #backend, #general",
 		"keys      not verified · /verify @bob",
-		"devices   2 active, 1 verified · /devices @bob",
+		"devices   2 active, 1 unverified · /devices @bob",
 	} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing %q:\n%s", want, v)
@@ -178,5 +178,17 @@ func TestWhoisBot(t *testing.T) {
 		if strings.Contains(v, no) {
 			t.Errorf("bot has a %q row:\n%s", no, v)
 		}
+	}
+}
+
+// A server can't hide a pending key change by calling the user a bot.
+func TestWhoisBotKeyChange(t *testing.T) {
+	_, v := whoisAt(t, 200, 60, "/whois @bob", func(m *Model, f *fakeClient) {
+		f.users[1].Bot = true
+		f.tr.pending = map[uint64][]string{2: {"SHA256:new"}}
+		m.reloadUsers()
+	})
+	if !strings.Contains(v, "keys      changed · /accept-key @bob") {
+		t.Fatalf("key change hidden for a bot:\n%s", v)
 	}
 }

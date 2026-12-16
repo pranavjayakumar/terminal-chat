@@ -75,8 +75,11 @@ func (m *Model) whoisRows(id uint64) []string {
 		} else {
 			rows = append(rows, row("channels", fmt.Sprintf("%d: %s", len(shared), strings.Join(shared, ", "))))
 		}
-		if k := m.whoisKeys(id); !u.Bot && k != "" {
-			rows = append(rows, row("keys", k))
+		// The bot flag is the server's word: never let it hide a key change.
+		if !u.Bot || len(m.c.PendingKeys(id)) > 0 {
+			if k := m.whoisKeys(id); k != "" {
+				rows = append(rows, row("keys", k))
+			}
 		}
 	}
 	if !u.Bot {
@@ -152,25 +155,29 @@ func (m *Model) whoisKeys(id uint64) string {
 }
 
 // whoisDevices counts id's active devices from the local cache, and those
-// whose cert verifies under a key pinned here; /devices refreshes and lists
-// them.
+// /devices calls unverified (not signed by a key pinned here); /devices
+// refreshes and lists them.
 func (m *Model) whoisDevices(id uint64) string {
 	hint := " · /devices " + m.atName(id)
 	if id == m.me.ID {
 		hint = " · /devices"
 	}
-	var n, signed int
+	var n, unverified int
 	for _, d := range m.c.Devices(id) {
 		if d.Revoked || d.Former {
 			continue
 		}
 		n++
-		if d.Verified {
-			signed++
+		if !d.Verified {
+			unverified++
 		}
 	}
 	if n == 0 {
 		return "none known" + hint
 	}
-	return fmt.Sprintf("%d active, %d verified%s", n, signed, hint)
+	s := fmt.Sprintf("%d active", n)
+	if unverified > 0 {
+		s += fmt.Sprintf(", %d unverified", unverified)
+	}
+	return s + hint
 }
