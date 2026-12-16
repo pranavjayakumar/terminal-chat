@@ -111,8 +111,17 @@ func TestSafetyNumberVerify(t *testing.T) {
 	if len(c.UnverifiedUsers()) != 1 {
 		t.Fatal("verified by a wrong number")
 	}
+	if got := c.KeyTrust(bob); got != KeysFirstUse {
+		t.Fatalf("KeyTrust before verify = %d", got)
+	}
+	if got := c.KeyTrust(77); got != KeysNone {
+		t.Fatalf("KeyTrust of an unknown user = %d", got)
+	}
 	if err := c.MarkVerified(bob, sn.Digits); err != nil {
 		t.Fatal(err)
+	}
+	if got := c.KeyTrust(bob); got != KeysVerified {
+		t.Fatalf("KeyTrust after verify = %d", got)
 	}
 	if got := c.UnverifiedUsers(); len(got) != 0 {
 		t.Fatalf("still unverified: %v", got)
@@ -166,6 +175,9 @@ func TestAcceptedKeyChangeUnverifies(t *testing.T) {
 	}
 	if got := c.UnverifiedUsers(); !slices.Equal(got, []uint64{bob}) {
 		t.Fatalf("after accepting a new key: %v", got)
+	}
+	if got := c.KeyTrust(bob); got != KeysFirstUse {
+		t.Fatalf("KeyTrust after accepting a new key = %d", got)
 	}
 }
 

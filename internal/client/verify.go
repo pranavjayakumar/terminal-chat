@@ -138,6 +138,32 @@ func (c *Client) party(sid e2ecrypto.ServerID, user uint64) (SafetyParty, error)
 	return p, nil
 }
 
+// KeyTrust is how far this device trusts a user's SSH keys.
+type KeyTrust int
+
+const (
+	KeysNone     KeyTrust = iota // no key pinned yet
+	KeysFirstUse                 // pinned on first use, or a change accepted since
+	KeysVerified                 // compared out of band (/verify)
+)
+
+// KeyTrust says how far this device trusts user's pinned keys, by the rule
+// UnverifiedUsers uses, but for any user, not only e2e channel members.
+func (c *Client) KeyTrust(user uint64) KeyTrust {
+	sid, ok := c.cacheServerID()
+	if !ok {
+		return KeysNone
+	}
+	pins, err := c.trust.PinnedKeys(sid, user)
+	switch {
+	case err != nil || len(pins) == 0:
+		return KeysNone
+	case userVerified(pins):
+		return KeysVerified
+	}
+	return KeysFirstUse
+}
+
 // SafetyNumber is the safety number between me and user, from the keys
 // this device pinned for both of us. Works offline.
 func (c *Client) SafetyNumber(user uint64) (SafetyNumber, error) {
