@@ -14,7 +14,7 @@ import (
 	agentassets "github.com/skailama/tc/assets/agent"
 )
 
-// Options tune the files Ensure writes. The zero value works.
+// Options tune the files EnsureWith writes. The zero value works.
 type Options struct {
 	// TCBin is the tc binary the hooks run. Default: this executable, else "tc".
 	TCBin string
@@ -30,9 +30,6 @@ type Options struct {
 }
 
 const ownedManifest = ".claude/tc-owned.json"
-
-// Ensure creates the agent home at dir with default Options.
-func Ensure(dir string) error { return EnsureWith(dir, Options{}) }
 
 // EnsureWith creates the folders of the agent home, (re)writes the files tc
 // owns when their content changed, removes tc-owned files no longer shipped,
