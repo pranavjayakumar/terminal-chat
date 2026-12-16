@@ -30,6 +30,7 @@ var commandTable = []cmdSpec{
 	{name: "endorse-key", args: "[SHA256:…]", desc: "trust another SSH key of yours (no arg: show this computer's)"},
 	{name: "members", desc: "who's here; ? = not verified, ! = key changed"},
 	{name: "devices", args: "[@user]", desc: "your (or someone's) devices; d revokes a lost one"},
+	{name: "whois", args: "@user", desc: "who someone is: name, presence, last seen, keys, devices"},
 	{name: "device-revoke", args: "id", desc: "revoke one of your devices (asks first)"},
 	{name: "disable", args: "@user", desc: "admin: lock an account out for good (asks)", admin: true},
 	{name: "alarm", desc: "why this channel's encryption is in alarm"},
