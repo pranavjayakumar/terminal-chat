@@ -79,7 +79,7 @@ type Supervisor struct {
 	TCBin  string
 	Server string // the tc server's address, for the identity block
 	Model  string // engine model; "" = the runner's default (sonnet)
-	// Refresh rewrites the tc-owned files of the agent home (home.Ensure);
+	// Refresh rewrites the tc-owned files of the agent home (home.EnsureWith);
 	// called before a run when the tc binary changed since the last one,
 	// so a running supervisor picks up a tc update's code and skills.
 	Refresh func() error
