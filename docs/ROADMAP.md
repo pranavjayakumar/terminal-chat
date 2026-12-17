@@ -5,7 +5,7 @@ seamless · one-step onboarding · end-to-end encrypted · blazing fast.
 
 Every milestone ships behind green CI, adversarial + chaos tests, and a live herdr pass.
 
-## M2 — collaboration in the terminal (in progress)
+## M2 — collaboration in the terminal ✓
 
 | Feature | Notes |
 |---|---|
@@ -15,7 +15,7 @@ Every milestone ships behind green CI, adversarial + chaos tests, and a live her
 | Display names (`/name`) | |
 | Thread history from server | older replies, not just the cache |
 | `tc notify -- <cmd>` | exit code, duration, output tail → channel/self, herdr notification |
-| Activity view (`Ctrl-A`) ✓ | mentions, replies in your threads, reactions to you, DMs |
+| Activity view (`Alt-A`) ✓ | mentions, replies in your threads, reactions to you, DMs |
 | Per-channel drafts ✓, keyword highlights ✓ | local only |
 | `/pin` `/pins` ✓, `/remind` ✓, user groups `@oncall` ✓ | server-scheduled reminders; groups mention client-side |
 | Diff + `file:line` aware snippets ✓ | `git diff \| tc send`, `tc send --file a.go:40-60` |

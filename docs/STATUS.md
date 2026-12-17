@@ -8,10 +8,7 @@ Last updated: 2026-10-17 (session 4). Read this first when resuming.
 /root/tc-pre-v030-2026-10-17.db, old binary /root/tc-v0.2.0). Fresh invites printed for the owner (admin single-use
 + 15-use team, both expire 2026-10-18 12:05 UTC; regenerate with `tc server invite` on the droplet).
 
-**v0.4.0 = M5 voice huddles + notifications/sounds: MERGED (PR #47, 2026-10-17), not tagged yet.**
-Waiting on the owner's two-machine mic test (docs/TESTING.md, "v0.4.0 release test"), then: tag
-v0.4.0 → watch the voice release jobs (ubuntu-22.04-arm and macos-14 amd64 run for the first time)
-→ `make release-sign` → brew formula PR → redeploy the droplet (back up the DB first) → new invites.
+**v0.4.0 = M5 voice huddles + notifications/sounds: RELEASED (PR #47, published 2026-10-18).**
 Decisions taken (owner may override): no voice over TCP; shared frame keys in encrypted huddles for
 v1; separate signed `tc-voice_<os>_<arch>` artifact; ±60 s clock window; DM huddles ring, channel
 huddles are silent unless `/notify all`. Known: idle RSS measured up to 29.8 MB on macOS (budget 30;
@@ -49,33 +46,9 @@ exit 0. Log every event in `docs/WORKLOG.md`. Delete worktrees/local branches af
 | M2 collaboration | ✅ essentially done: notifications, herdr badge, `/share-pane`, auto-away, `tc notify`, notes, `/name`, threads, webhooks + bots, privacy scrubbing, drafts, `/highlight`, activity (Alt-A), message viewer (`v`), pins (`p`, `/pins`), user groups (`@oncall`), reminders (`/remind`), diff/snippets (`tc send --file`, `/snippet`) |
 | M3 end-to-end encryption | ✅ done: steps 1–12 (PRs #9–#13, #16, #25, #26, #28–#30, #32, step 12 PR) incl. malicious-server suite, chaos during rotations, fuzzing, security pass |
 | M4 zero-setup onboarding | ✅ done (PR #34): signed releases, verified install.sh, `tc join`, invite one-liner, team invites + list/revoke, `tc update`. Deferred: brew tap, any-member invites |
-| M5 voice | ✅ merged (PR #47), v0.4.0 tag pending the owner's mic test |
+| M5 voice | ✅ done (PR #47), released in v0.4.0 |
 
-Release tags: `v0.1.0` = M1, `v0.2.0` = M2 + M3 + M4 (signed). Next: `v0.3.0` (#42, member/github-key invites, device revoke, brew), `v0.4.0` (M5 voice).
-
-## Resume checklist (do in order)
-
-1. **E2E step 7** (branch `e2e/encrypted-send`): `send`/`Message` + `enc`; server refuses plaintext
-   send/edit in e2e channels, dedupes before `stale_epoch`, checks enc signer = caller's active device;
-   search skips e2e; webhooks forbidden (403). Client encrypts once into the outbox, stale_epoch → re-encrypt
-   with the same nonces, rotates when stale, "no key yet" failure + key.need + requeue; decrypts/verifies
-   incoming (lazy queue for missing keys/devices/roots), legacy vs server-inserted plaintext (trust schema
-   v8: epochs.seq), local search, `Update.New` is `[]client.Message` with `Sec`. TUI: 🔒 header + key
-   state, per-message markers, no sends in alarm. `tc send/notify/tail` covered. Decisions in `docs/E2E.md`
-   step 7. Review with protocol-guardian + security-reviewer + tui-reviewer + breaker, then merge.
-2. **E2E steps 8–12** per `docs/E2E.md`: 8 edit/delete/react + local FTS, 9 membership changes +
-   `chan.remove` + `chan.encrypt` (legacy DMs), 10 TUI warnings + `/verify`, 11 malicious-server suite
-   (done: `make test-malicious`; results table and decisions in `docs/E2E.md` step 11),
-   12 security pass + chaos.
-3. **Finish M2**: diff and `file:line` snippets. (Long-line viewer, `/pins`, `/remind` and user groups
-   `@team` are done.)
-4. **Deploy**: waiting on the droplet IP → `docs/DEPLOY.md`, then real-network tests.
-5. **M4 onboarding** — see `docs/ROADMAP.md`. Note: the repo is private, so install-from-GitHub-releases needs
-   auth; consider serving install.sh + binaries from the tc server itself (pinned TLS).
-
-**Budget rule (owner):** kiro-cli may use at most 45–50% of its monthly credits (it reached 46.6% on 2026-10-10,
-so remaining work that day ran on Claude subagents) (check with
-`kiro-cli chat --no-interactive "/usage"`); it was 44.3% before step 6 started. Above ~47% use Claude only.
+Release tags: `v0.1.0` = M1, `v0.2.0` = M2 + M3 + M4 (signed), `v0.3.0` (#42, member/github-key invites, device revoke, brew), `v0.4.0` (M5 voice). Later releases are on GitHub Releases.
 
 ## How we work (keep doing this)
 
