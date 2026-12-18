@@ -122,6 +122,16 @@ jobs:
         run: |
           git config user.name "Pranav Jayakumar"
           git config user.email "167646591+pranavjayakumar@users.noreply.github.com"
+          # The action's own instructions add a claude[bot] Co-authored-by
+          # trailer; PROMPT.md forbids it but the model still writes it, so
+          # strip it from every commit message.
+          mkdir -p "$RUNNER_TEMP/hooks"
+          cat >"$RUNNER_TEMP/hooks/commit-msg" <<'HOOK'
+          #!/bin/sh
+          sed -i -E '/^co-authored-by:.*(claude|anthropic)/Id; /generated with/Id' "$1"
+          HOOK
+          chmod +x "$RUNNER_TEMP/hooks/commit-msg"
+          git config core.hooksPath "$RUNNER_TEMP/hooks"
       # Rotates security → cleanup → feature so no kind of work starves.
       - id: focus
         env:
