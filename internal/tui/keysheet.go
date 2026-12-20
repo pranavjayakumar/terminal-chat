@@ -169,3 +169,36 @@ func (m *Model) drawKeys(c *canvas) {
 		c.put(x0+w-8, y0+h-1, " ↓ more ", fgc(th.faint).on(th.panel), "")
 	}
 }
+
+func (m *Model) openHelp() {
+	m.helpBack = m.mode == modeSettings
+	m.leaveSelect()
+	m.mode = modeHelp
+	m.helpScroll = 0
+	m.fx.dialogAt = m.now()
+}
+
+func (m *Model) helpKey(key string) {
+	_, sh := m.keySheetSize()
+	page := max(sh-1, 1)
+	switch key {
+	case kEsc, kHelp, kHelpAlt, "q", kEnter:
+		m.mode = modeNormal
+		if m.helpBack {
+			m.mode = modeSettings
+		}
+	case kUp, "k":
+		m.helpScroll--
+	case kDown, "j":
+		m.helpScroll++
+	case kPgUp:
+		m.helpScroll -= page
+	case kPgDown, " ":
+		m.helpScroll += page
+	case kHome, "g":
+		m.helpScroll = 0
+	case kEnd, "G":
+		m.helpScroll = m.helpMaxScroll()
+	}
+	m.helpScroll = min(max(m.helpScroll, 0), m.helpMaxScroll())
+}
