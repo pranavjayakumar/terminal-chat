@@ -100,7 +100,7 @@ func CardBody(agent string, ap Approval, code string) string {
 // then (for a preview over CardMaxBytes) its continuations. Nothing of the
 // preview is left out.
 func CardParts(agent string, ap Approval, code string) []string {
-	head := fmt.Sprintf("✋ %s wants to %s  ·  %s", agentTitle(agent), oneLine(ap.Action, 200), code)
+	head := fmt.Sprintf("✋ %s wants to %s  ·  %s", Title(agent), oneLine(ap.Action, 200), code)
 	if w := oneLine(ap.Why, 300); w != "" {
 		head += "\nwhy: " + w
 	}
@@ -193,8 +193,8 @@ func ToolPreview(input json.RawMessage) string {
 	return string(b)
 }
 
-// agentTitle is "rocky" as a name: "Rocky".
-func agentTitle(h string) string {
+// Title is how cards name agent handle h ("rocky" -> "Rocky").
+func Title(h string) string {
 	if h == "" {
 		return "Your agent"
 	}

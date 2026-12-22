@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/skailama/tc/internal/agent"
 	"github.com/skailama/tc/internal/client"
 	"github.com/skailama/tc/internal/notify"
 	"github.com/skailama/tc/internal/sanitize"
@@ -137,14 +137,8 @@ func parseOldApproval(head, detail string) (approvalCard, bool) {
 	return approvalCard{owner: owner, action: strings.TrimSpace(rest[:i]), code: code, detail: detail}, true
 }
 
-// agentTitle is how cards name agent handle h ("rocky" -> "Rocky").
-func agentTitle(h string) string {
-	if h == "" {
-		return "Your agent"
-	}
-	r, n := utf8.DecodeRuneInString(h)
-	return string(unicode.ToUpper(r)) + h[n:]
-}
+// agentTitle is the name the harness gives the agent on its cards.
+func agentTitle(h string) string { return agent.Title(h) }
 
 // title is the card's first line: who wants what.
 func (c approvalCard) title() string {
