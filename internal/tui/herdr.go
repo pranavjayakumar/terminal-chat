@@ -469,19 +469,3 @@ func stripANSI(s string) string {
 	}
 	return sanitize.Text(b.String())
 }
-
-// currentMessage is x as the cache has it now; ok is false when it's gone.
-func (m *Model) currentMessage(x proto.Message) (proto.Message, bool) {
-	var list []client.Message
-	if x.Thread != 0 {
-		list = m.c.Thread(x.Thread)
-	} else {
-		list = m.c.Messages(x.Chan, pageLimit)
-	}
-	for _, c := range list {
-		if c.ID == x.ID && x.ID != 0 {
-			return c.Message, true
-		}
-	}
-	return proto.Message{}, false
-}

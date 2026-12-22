@@ -79,7 +79,7 @@ func (w tuiWorld) Chan(id uint64) (client.ChannelView, bool)     { return w.m.ch
 func (w tuiWorld) User(id uint64) proto.User                     { return w.m.users[id] }
 func (w tuiWorld) MentionNames() []string                        { return w.m.mentionAs }
 func (w tuiWorld) Highlights() []string                          { return w.m.highlights }
-func (w tuiWorld) Current(x proto.Message) (proto.Message, bool) { return w.m.currentMessage(x) }
+func (w tuiWorld) Current(x proto.Message) (proto.Message, bool) { return alert.CurrentIn(w.m.c, x) }
 func (w tuiWorld) Looking(ch uint64) bool                        { return ch == w.m.active && w.m.focused }
 func (w tuiWorld) InHuddle(ch uint64) bool                       { return w.m.hud.in && w.m.hud.cur == ch }
 
