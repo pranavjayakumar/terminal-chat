@@ -290,27 +290,8 @@ func mergeSpans(in []span) []span {
 	return out
 }
 
-// mentionsMe reports whether body contains @name as a whole word,
-// case-insensitively (the same rule the client uses for unread mentions).
-func mentionsMe(body, name string) bool {
-	if name == "" {
-		return false
-	}
-	lb, pat := strings.ToLower(body), "@"+strings.ToLower(name)
-	for i := 0; i < len(lb); {
-		j := strings.Index(lb[i:], pat)
-		if j < 0 {
-			return false
-		}
-		j += i
-		end := j + len(pat)
-		if (j == 0 || !isWordByte(lb[j-1])) && (end == len(lb) || !(isWordByte(lb[end]) || lb[end] == '-')) {
-			return true
-		}
-		i = j + 1
-	}
-	return false
-}
+// mentionsMe is the rule the client counts unread mentions by.
+func mentionsMe(body, name string) bool { return client.Mentioned(body, []string{name}) }
 
 // ---- wrapping ----
 

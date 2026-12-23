@@ -34,9 +34,6 @@ var (
 	_ huddleSource = (*client.Client)(nil)
 )
 
-// pageLimit matches the chat UI's page, for re-reading a pending message.
-const pageLimit = 100
-
 // world answers the engine from a snapshot of the cache, refreshed before
 // every engine call. Nobody is looking at a channel and this process is in
 // no huddle: there is no window.
@@ -81,20 +78,7 @@ func (w *world) Roster(ch uint64) ([]uint64, bool) {
 	return nil, false
 }
 
-func (w *world) Current(x proto.Message) (proto.Message, bool) {
-	var list []client.Message
-	if x.Thread != 0 {
-		list = w.src.Thread(x.Thread)
-	} else {
-		list = w.src.Messages(x.Chan, pageLimit)
-	}
-	for _, c := range list {
-		if c.ID == x.ID && x.ID != 0 {
-			return c.Message, true
-		}
-	}
-	return proto.Message{}, false
-}
+func (w *world) Current(x proto.Message) (proto.Message, bool) { return alert.CurrentIn(w.src, x) }
 
 // Core is the notifier without the connection: updates in, notifications
 // and timers out. One goroutine owns it.

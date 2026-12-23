@@ -144,6 +144,32 @@ func ConcernsMe(body string, names, highlights []string) bool {
 	return client.Mentioned(client.OutsideCode(body), names) || client.Highlighted(body, highlights)
 }
 
+// Cache is the part of *client.Client that CurrentIn reads.
+type Cache interface {
+	Messages(ch uint64, limit int) []client.Message
+	Thread(root uint64) []client.Message
+}
+
+// currentPage matches the chat UI's page.
+const currentPage = 100
+
+// CurrentIn is x as c has it now (a World's Current); ok is false when
+// it's gone.
+func CurrentIn(c Cache, x proto.Message) (proto.Message, bool) {
+	var list []client.Message
+	if x.Thread != 0 {
+		list = c.Thread(x.Thread)
+	} else {
+		list = c.Messages(x.Chan, currentPage)
+	}
+	for _, m := range list {
+		if m.ID == x.ID && x.ID != 0 {
+			return m.Message, true
+		}
+	}
+	return proto.Message{}, false
+}
+
 // FirstNonEmptyLine is the first line of s with text on it, sanitized.
 func FirstNonEmptyLine(s string) string {
 	for _, l := range strings.Split(sanitize.Text(s), "\n") {
