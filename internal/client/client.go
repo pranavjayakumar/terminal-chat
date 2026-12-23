@@ -115,6 +115,7 @@
 //	func (c *Client) VerifyGitHub(ctx, user, login) (GitHubCheck, error); ConfirmGitHub(res) error // compare, then confirm
 //	func (c *Client) KeyChanges() []KeyChange; KeyChangedMembers(ch) []uint64 // sends blocked there (ErrKeyChange)
 //	func (c *Client) PendingKeys(user) []string; AcceptKeyChanges(user, fps, only) error // exactly the shown keys
+//	func (c *Client) KeyTrust(user uint64) KeyTrust                     // none pinned, first use, or verified
 //	func (c *Client) Alarm(ch uint64) (AlarmInfo, bool); ClearAlarm(ch) error // clearing is audited
 //
 // Server-side refusals are returned as *proto.Error (check Code).

@@ -682,6 +682,8 @@ func (m *Model) runCommand(s string) (tea.Cmd, error) {
 		return m.sharePane(c.rest)
 	case "links":
 		return nil, m.showLinks()
+	case "whois":
+		return nil, m.whois(c.args)
 	case "pins":
 		ch, err := needChan()
 		if err != nil {

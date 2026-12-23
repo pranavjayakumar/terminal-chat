@@ -31,6 +31,7 @@ type fakeTrust struct {
 	plan       client.ChainRecovery
 	planErr    error
 	recovered  []client.ChainRecovery
+	keyTrust   map[uint64]client.KeyTrust // whois_test.go
 }
 
 func (f *fakeClient) UnverifiedUsers() []uint64 {
