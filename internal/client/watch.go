@@ -106,10 +106,14 @@ type paneView struct {
 	stats WatchStats
 
 	// dmu: the picture (the decode goroutine). Lock order: mu, then dmu.
-	dmu sync.Mutex
-	dec screen.Decoder
-	ver uint64
-	at  time.Time
+	// applied and badUpd count with the picture they produced, so a
+	// reader that sees a picture also sees it counted.
+	dmu     sync.Mutex
+	dec     screen.Decoder
+	ver     uint64
+	at      time.Time
+	applied uint64
+	badUpd  uint64
 }
 
 type decItem struct {
@@ -140,20 +144,16 @@ func (c *Client) decodeLoop(ctx context.Context, v *paneView) {
 			changed, err := false, error(nil)
 			if it.gen == v.gen {
 				changed, err = v.dec.Apply(it.upd)
-				if changed {
+				switch {
+				case err != nil:
+					v.badUpd++
+				case changed:
 					v.ver++
 					v.at = time.Now()
+					v.applied++
 				}
 			}
 			v.dmu.Unlock()
-			v.mu.Lock()
-			switch {
-			case err != nil:
-				v.stats.BadUpdate++
-			case changed:
-				v.stats.Applied++
-			}
-			v.mu.Unlock()
 			if changed {
 				c.post(Update{Watch: true})
 			}
@@ -599,7 +599,17 @@ func (c *Client) WatchStats() (WatchStats, bool) {
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.stats, true
+	return v.statsLocked(), true
+}
+
+// statsLocked needs v.mu.
+func (v *paneView) statsLocked() WatchStats {
+	st := v.stats
+	v.dmu.Lock()
+	st.Applied += v.applied
+	st.BadUpdate += v.badUpd
+	v.dmu.Unlock()
+	return st
 }
 
 // screenIn takes one screen datagram for p (the huddle's receive
