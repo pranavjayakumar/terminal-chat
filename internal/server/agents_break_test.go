@@ -251,3 +251,75 @@ func brRawAgentLogin(ts *testServer, key ssh.Signer, handle string) {
 		}
 	}()
 }
+
+// brPendingLogin is a session whose handshake has looked up its key but
+// not yet registered, as if agent.retire or agent.key committed in between.
+func brPendingLogin(u proto.User, key ssh.Signer) *session {
+	return &session{
+		user: u, loginKey: key.PublicKey().Marshal(), loginFP: identity.Fingerprint(key.PublicKey()), passive: true,
+		done: make(chan struct{}), drained: make(chan struct{}, 1),
+	}
+}
+
+// A handshake that read an agent key's owner before agent.retire deleted
+// the key, and its agent flag after, took the key for one of the owner's
+// own. register must refuse that login, or the retired agent's key holds a
+// full owner session, admin powers included.
+func TestAgents_BreakRetiredAgentKeyRegistersAsOwner(t *testing.T) {
+	ts := startServer(t, "tcp")
+	alice := ts.registerCaps(t, "alice", true, brAgentCaps)
+	alice.syncFresh()
+	alice.ok(proto.OpAgentRegister, proto.AgentRegisterArgs{Handle: "ai"}, nil)
+	k := newKey(t)
+	alice.ok(proto.OpAgentKey, agentKeyArgs(ts, alice, k), nil)
+	sess := brPendingLogin(alice.user, k) // agentKey false: the flag read missed the row
+	alice.ok(proto.OpAgentRetire, proto.Empty{}, nil)
+	if code := ts.Server.register(context.Background(), sess); code != proto.ByeAuthFailed {
+		ts.unregister(sess)
+		t.Fatalf("register of a retired agent key as its owner = %q, want %q", code, proto.ByeAuthFailed)
+	}
+}
+
+// agent.key revokes the sessions of the key it replaces, but only those
+// already registered: a login with the old key between its lookup and
+// register must not survive the rotation.
+func TestAgents_BreakReplacedAgentKeyRegisters(t *testing.T) {
+	ts := startServer(t, "tcp")
+	alice := ts.registerCaps(t, "alice", true, brAgentCaps)
+	alice.syncFresh()
+	alice.ok(proto.OpAgentRegister, proto.AgentRegisterArgs{Handle: "ai"}, nil)
+	old := newKey(t)
+	alice.ok(proto.OpAgentKey, agentKeyArgs(ts, alice, old), nil)
+	ts.mu.Lock()
+	a := ts.agents[alice.user.ID]
+	ts.mu.Unlock()
+	sess := brPendingLogin(alice.user, old)
+	sess.agent, sess.agentKey, sess.passive = &a, true, false
+	alice.ok(proto.OpAgentKey, agentKeyArgs(ts, alice, newKey(t)), nil)
+	if code := ts.Server.register(context.Background(), sess); code != proto.ByeAuthFailed {
+		ts.unregister(sess)
+		t.Fatalf("register with a replaced agent key = %q, want %q", code, proto.ByeAuthFailed)
+	}
+}
+
+// §15.1: a migration HELLO (agent=<handle>, signed by one of the owner's own
+// keys) opens an agent session "only while the agent has no key of its
+// own", and agent.key revokes such sessions. One whose handshake counted no
+// agent key before agent.key committed, but registers after, must not
+// survive either.
+func TestAgents_BreakMigrationLoginSurvivesAgentKey(t *testing.T) {
+	ts := startServer(t, "tcp")
+	alice := ts.registerCaps(t, "alice", true, brAgentCaps)
+	alice.syncFresh()
+	alice.ok(proto.OpAgentRegister, proto.AgentRegisterArgs{Handle: "ai"}, nil)
+	ts.mu.Lock()
+	a := ts.agents[alice.user.ID]
+	ts.mu.Unlock()
+	sess := brPendingLogin(alice.user, alice.signer) // agentLogin counted zero agent keys
+	sess.agent, sess.passive = &a, false
+	alice.ok(proto.OpAgentKey, agentKeyArgs(ts, alice, newKey(t)), nil)
+	if code := ts.Server.register(context.Background(), sess); code != proto.ByeAuthFailed {
+		ts.unregister(sess)
+		t.Fatalf("migration login after agent.key gave the agent its own key = %q, want %q", code, proto.ByeAuthFailed)
+	}
+}
