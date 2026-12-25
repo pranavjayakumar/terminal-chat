@@ -722,13 +722,6 @@ func (s *Server) agentEph(sess *session, e proto.Ephemeral) {
 	}
 }
 
-// keyIsAgent reports whether the key with fingerprint fp is an agent key.
-func keyIsAgent(ctx context.Context, q querier, fp string) bool {
-	var a bool
-	q.QueryRowContext(ctx, `SELECT agent FROM keys WHERE fp = ?`, fp).Scan(&a)
-	return a
-}
-
 // opAgentKey gives the caller's active agent its own SSH key, replacing any
 // earlier one. The key is never the owner: it logs in only as the agent.
 func (s *Server) opAgentKey(ctx context.Context, u proto.User, a proto.AgentKeyArgs) (any, error) {

@@ -96,6 +96,7 @@ type session struct {
 	agent       *proto.Agent
 	agentBucket bucket // EphAgent rate, under srv.mu
 	loginKey    []byte // the SSH key (wire) this session logged in with
+	loginFP     string // loginKey's fingerprint
 	agentKey    bool   // loginKey is an agent key (§15.1)
 	// Voice (huddle.go): dg is the QUIC datagram side, nil unless voice
 	// over QUIC; streamVoice: no datagrams, so voice rides the frame stream
@@ -158,7 +159,7 @@ func (s *Server) handle(ctx context.Context, conn transport.Conn) {
 
 	// Register before WELCOME so a concurrent user.disable can't miss us;
 	// frames queued meanwhile wait for the writer.
-	if code := s.register(sess); code != "" {
+	if code := s.register(ctx, sess); code != "" {
 		sendBye(sess.codec, conn, code, "")
 		return
 	}
@@ -221,12 +222,11 @@ func (s *Server) handshake(ctx context.Context, sess *session) (proto.User, stri
 	// unspent (§4): the key alone already proves who this is, and so a join
 	// retried after a lost WELCOME, or an invite reused on a second
 	// computer, signs in instead of failing.
-	if u, err := userByKey(ctx, s.st.db, fp); err == nil {
+	if u, byKey, err := userByKeyAgent(ctx, s.st.db, fp); err == nil {
 		if u.Disabled {
 			return proto.User{}, proto.ByeRevoked, ""
 		}
-		sess.loginKey = pk.Marshal()
-		byKey := keyIsAgent(ctx, s.st.db, fp)
+		sess.loginKey, sess.loginFP = pk.Marshal(), fp
 		sess.agentKey = byKey
 		if byKey || h.Agent != "" {
 			// An agent key is never its owner (§15.1).
@@ -369,11 +369,14 @@ type sessionKey struct {
 
 func (sess *session) key() sessionKey { return sessionKey{sess.user.ID, sess.agent != nil} }
 
-func (s *Server) register(sess *session) string {
+func (s *Server) register(ctx context.Context, sess *session) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.disabled[sess.user.ID] {
 		return proto.ByeRevoked
+	}
+	if sess.loginKey != nil && !s.loginKeyLiveLocked(ctx, sess) {
+		return proto.ByeAuthFailed
 	}
 	if sess.agent != nil {
 		// A retire that committed since agentLogin looked wins.
@@ -400,6 +403,27 @@ func (s *Server) register(sess *session) string {
 		s.ephemeralLocked(p, nil, sess)
 	}
 	return ""
+}
+
+// loginKeyLiveLocked reports whether sess's login key is still its user's,
+// with the agent flag the handshake read, and, for an agent session on one
+// of the owner's keys, that the agent still has no key of its own (§15.1).
+// agent.retire and agent.key change keys under s.mu but revoke only
+// registered sessions, so a login that looked before they committed is
+// caught here. The reads are under s.mu like every s.write.
+func (s *Server) loginKeyLiveLocked(ctx context.Context, sess *session) bool {
+	var user uint64
+	var agent bool
+	err := s.st.db.QueryRowContext(ctx, `SELECT user, agent FROM keys WHERE fp = ?`, sess.loginFP).Scan(&user, &agent)
+	if err != nil || user != sess.user.ID || agent != sess.agentKey {
+		return false
+	}
+	if sess.agent == nil || sess.agentKey {
+		return true
+	}
+	var n int
+	err = s.st.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM keys WHERE user = ? AND agent = 1`, user).Scan(&n)
+	return err == nil && n == 0
 }
 
 func (s *Server) unregister(sess *session) {

@@ -354,6 +354,16 @@ func userByKey(ctx context.Context, q querier, fp string) (proto.User, error) {
 		`SELECT `+prefixCols("u.", userCols)+` FROM users u JOIN keys k ON k.user = u.id WHERE k.fp = ?`, fp))
 }
 
+// userByKeyAgent is userByKey plus whether fp is an agent key, in one read:
+// with two, an agent key deleted in between would pass for its owner's.
+func userByKeyAgent(ctx context.Context, q querier, fp string) (proto.User, bool, error) {
+	var u proto.User
+	var agent bool
+	err := q.QueryRowContext(ctx, `SELECT `+prefixCols("u.", userCols)+`, k.agent FROM users u JOIN keys k ON k.user = u.id WHERE k.fp = ?`, fp).
+		Scan(&u.ID, &u.Name, &u.Display, &u.Admin, &u.Disabled, &u.Created, &u.Bot, &agent)
+	return u, agent, err
+}
+
 func prefixCols(p, cols string) string {
 	parts := strings.Split(cols, ", ")
 	for i := range parts {
