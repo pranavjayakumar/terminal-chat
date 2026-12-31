@@ -679,21 +679,43 @@ func (s *Server) opSearch(ctx context.Context, u proto.User, a proto.SearchArgs)
 		return nil, badRequest("search query too long")
 	}
 	q := ftsQuery(a.Q)
-	if q == "" {
+	if q == "" && !a.HasFilter() {
 		return proto.MsgsRes{}, nil
 	}
 	limit := a.Limit
 	if limit <= 0 || limit > proto.MaxSearch {
 		limit = proto.MaxSearch
 	}
-	query := `SELECT ` + prefixCols("m.", msgCols) + ` FROM msg_fts f JOIN messages m ON m.id = f.rowid
-		JOIN channels c ON c.id = m.chan
-		WHERE msg_fts MATCH ? AND m.deleted = 0 AND c.e2e = 0
+	from := `messages m`
+	if q != "" {
+		from = `msg_fts f JOIN messages m ON m.id = f.rowid`
+	}
+	query := `SELECT ` + prefixCols("m.", msgCols) + ` FROM ` + from + ` JOIN channels c ON c.id = m.chan
+		WHERE m.deleted = 0 AND c.e2e = 0
 		AND (c.kind = 'public' OR EXISTS (SELECT 1 FROM membership x WHERE x.chan = m.chan AND x.user = ? AND x.leave_seq IS NULL))`
-	args := []any{q, u.ID}
+	args := []any{u.ID}
+	if q != "" {
+		query += ` AND msg_fts MATCH ?`
+		args = append(args, q)
+	}
 	if a.Chan != 0 {
 		query += ` AND m.chan = ?`
 		args = append(args, a.Chan)
+	}
+	if a.From != 0 {
+		query += ` AND m.author = ?`
+		args = append(args, a.From)
+	}
+	if a.Before != 0 {
+		query += ` AND m.time < ?`
+		args = append(args, a.Before)
+	}
+	if a.After != 0 {
+		query += ` AND m.time >= ?`
+		args = append(args, a.After)
+	}
+	if a.Link {
+		query += ` AND (m.body LIKE '%http://%' OR m.body LIKE '%https://%')`
 	}
 	query += ` ORDER BY m.id DESC LIMIT ?`
 	args = append(args, limit)

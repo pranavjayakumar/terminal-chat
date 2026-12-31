@@ -443,10 +443,16 @@ type HistoryRes struct {
 	More bool      `msgpack:"more"`
 }
 
+// SearchArgs: From, Before, After and Link need cap search_filters
+// (search.go). Before is exclusive, After inclusive, both unix ms.
 type SearchArgs struct {
-	Q     string `msgpack:"q"`
-	Chan  uint64 `msgpack:"chan,omitempty"`
-	Limit int    `msgpack:"limit"`
+	Q      string `msgpack:"q"`
+	Chan   uint64 `msgpack:"chan,omitempty"`
+	From   uint64 `msgpack:"from,omitempty"`
+	Before int64  `msgpack:"before,omitempty"`
+	After  int64  `msgpack:"after,omitempty"`
+	Link   bool   `msgpack:"link,omitempty"`
+	Limit  int    `msgpack:"limit"`
 }
 
 type MsgsRes struct {
