@@ -726,8 +726,11 @@ func (c *Client) SearchWith(ctx context.Context, a proto.SearchArgs) ([]proto.Me
 		return local, nil // the query of an encrypted channel never leaves this device
 	}
 	var r proto.MsgsRes
-	err := c.requireCap(proto.CapSearchFilters, "search filters without search terms")
-	if err == nil || !errors.Is(err, ErrOffline) && strings.TrimSpace(a.Q) != "" {
+	var err error
+	if strings.TrimSpace(a.Q) == "" && a.HasFilter() {
+		err = c.requireCap(proto.CapSearchFilters, "search filters without search terms")
+	}
+	if err == nil {
 		err = c.call(ctx, proto.OpSearch, a, &r, nil)
 	}
 	if err != nil && (!errors.Is(err, ErrOffline) || len(local) == 0) {
