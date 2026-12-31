@@ -88,7 +88,7 @@ func (s *Server) dispatch(ctx context.Context, sess *session, op string, args pr
 	ok, retry := true, time.Duration(0)
 	if op == proto.OpRead && sess.agent == nil { // an agent keeps its own buckets (§15.1)
 		ok, retry = s.takeWait(s.rlimits, u.ID, 60, 5)
-	} else if writeOps[op] || op == proto.OpHuddleJoin || watchOn(op, args) {
+	} else if writeOps[op] || op == proto.OpHuddleJoin || watchOn(op, args) || scanSearch(op, args) {
 		ok, retry = s.allowWriteSess(sess)
 	}
 	s.mu.Unlock()
@@ -674,13 +674,24 @@ func trimBytes(msgs []proto.Message, more *bool) []proto.Message {
 	return msgs
 }
 
+// scanSearch reports whether a request is a search with filters but no
+// terms. Without the FTS index it can read every message, so unlike other
+// searches it takes from the write-op bucket.
+func scanSearch(op string, args proto.Raw) bool {
+	if op != proto.OpSearch {
+		return false
+	}
+	var a proto.SearchArgs
+	return proto.Unmarshal(args, &a) == nil && a.HasFilter() && ftsQuery(a.Q) == ""
+}
+
 func (s *Server) opSearch(ctx context.Context, u proto.User, a proto.SearchArgs) (any, error) {
 	if len(a.Q) > maxSearchQuery {
 		return nil, badRequest("search query too long")
 	}
 	q := ftsQuery(a.Q)
-	if q == "" && !a.HasFilter() {
-		return proto.MsgsRes{}, nil
+	if q == "" && !a.HasFilter() || a.From > math.MaxInt64 {
+		return proto.MsgsRes{}, nil // SQLite can't bind such a u64, and no user has it
 	}
 	limit := a.Limit
 	if limit <= 0 || limit > proto.MaxSearch {
