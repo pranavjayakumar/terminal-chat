@@ -32,3 +32,4 @@ agents only tick items they finished and add new findings under "Discovered".
 ## Discovered
 
 <!-- Agents append follow-ups here: one line each, with a link to the PR or code. -->
+- [ ] `/search` filters (#217): complete names after `from:@` and `in:#` (`internal/tui/complete.go` only opens on a leading sigil); `on:DATE` and `today`/`yesterday` dates; `in:@user` for DMs; an `agent` filter, since an agent's messages carry its owner as author (`internal/tui/searchq.go`).
