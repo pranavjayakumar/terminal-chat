@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -828,4 +829,100 @@ func TestEditedTextNotReplayed(t *testing.T) {
 			t.Errorf("search new text = %d", n)
 		}
 	})
+}
+
+func TestSearchFilters(t *testing.T) {
+	clk := newClock()
+	ts := startServerCfg(t, "tcp", Config{Now: clk.Now})
+	alice := ts.register(t, "alice", true)
+	bob := ts.register(t, "bob", false)
+	snap, _ := alice.syncFresh()
+	bob.syncFresh()
+	gen := generalID(t, snap)
+	var cr proto.ChanRes
+	alice.ok(proto.OpChanCreate, proto.ChanCreateArgs{Name: "ops", Private: true}, &cr)
+	ops := cr.Chan.ID
+
+	t0 := clk.Now().UnixMilli()
+	a1 := alice.send(gen, "deploy plan").Msg
+	clk.Advance(time.Hour)
+	b1 := bob.send(gen, "deploy at HTTPS://example.com/x").Msg
+	clk.Advance(time.Hour)
+	a2 := alice.send(gen, "lunch http://menu.example").Msg
+	a3 := alice.send(ops, "deploy secret http://ops.example").Msg
+
+	ids := func(c *tclient, a proto.SearchArgs) []uint64 {
+		t.Helper()
+		var r proto.MsgsRes
+		c.ok(proto.OpSearch, a, &r)
+		var out []uint64
+		for _, m := range r.Msgs {
+			if !a.Filtered(m) {
+				t.Errorf("%+v: %d fails the filters the server applied", a, m.ID)
+			}
+			out = append(out, m.ID)
+		}
+		return out
+	}
+	hour := time.Hour.Milliseconds()
+	for _, tc := range []struct {
+		name string
+		c    *tclient
+		a    proto.SearchArgs
+		want []uint64
+	}{
+		{"from", alice, proto.SearchArgs{Q: "deploy", From: alice.user.ID}, []uint64{a3, a1}},
+		{"from without terms", alice, proto.SearchArgs{From: bob.user.ID}, []uint64{b1}},
+		{"link", alice, proto.SearchArgs{Link: true}, []uint64{a3, a2, b1}},
+		{"link and terms", alice, proto.SearchArgs{Q: "deploy", Link: true}, []uint64{a3, b1}},
+		{"before is exclusive", alice, proto.SearchArgs{Q: "deploy", Before: t0 + hour}, []uint64{a1}},
+		{"after is inclusive", alice, proto.SearchArgs{Q: "deploy", After: t0 + hour}, []uint64{a3, b1}},
+		{"range", alice, proto.SearchArgs{After: t0 + hour, Before: t0 + 2*hour}, []uint64{b1}},
+		{"chan", alice, proto.SearchArgs{Chan: gen, Link: true}, []uint64{a2, b1}},
+		{"private stays private", bob, proto.SearchArgs{Link: true}, []uint64{a2, b1}},
+		{"chan alone is no filter", alice, proto.SearchArgs{Chan: gen}, nil},
+		{"unknown author", alice, proto.SearchArgs{From: 999}, nil},
+		{"author no id can have", alice, proto.SearchArgs{Q: "deploy", From: 1 << 63}, nil},
+	} {
+		if got := ids(tc.c, tc.a); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	alice.ok(proto.OpDelete, proto.MsgArgs{Msg: b1}, nil)
+	if got := ids(alice, proto.SearchArgs{From: bob.user.ID}); len(got) != 0 {
+		t.Errorf("deleted message found: %v", got)
+	}
+
+	// Without terms the visibility rules still hold: not after leaving,
+	// never in an encrypted channel.
+	alice.ok(proto.OpChanAdd, proto.ChanAddArgs{Chan: ops, User: bob.user.ID}, nil)
+	b2 := bob.send(ops, "https://left.example").Msg
+	if got := ids(bob, proto.SearchArgs{From: bob.user.ID}); !slices.Equal(got, []uint64{b2}) {
+		t.Errorf("member: %v", got)
+	}
+	bob.ok(proto.OpChanLeave, proto.ChanArgs{Chan: ops}, nil)
+	if got := ids(bob, proto.SearchArgs{From: bob.user.ID}); len(got) != 0 {
+		t.Errorf("found after leaving: %v", got)
+	}
+	if _, err := ts.st.db.Exec(`UPDATE channels SET e2e = 1 WHERE id = ?`, ops); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(alice, proto.SearchArgs{Link: true}); !slices.Equal(got, []uint64{a2}) {
+		t.Errorf("encrypted channel searched: %v", got)
+	}
+
+	// Searches without terms take from the write-op bucket; others don't.
+	n := 0
+	for ; n <= 60; n++ {
+		if r := bob.req(proto.OpSearch, proto.SearchArgs{Link: true}); !r.OK {
+			if r.Err == nil || r.Err.Code != proto.ErrRateLimited {
+				t.Fatalf("search %d: %+v", n, r.Err)
+			}
+			break
+		}
+	}
+	if n > 60 {
+		t.Fatal("filter-only searches never limited")
+	}
+	bob.ok(proto.OpSearch, proto.SearchArgs{Q: "lunch", Link: true}, nil)
 }

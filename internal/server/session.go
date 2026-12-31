@@ -164,7 +164,7 @@ func (s *Server) handle(ctx context.Context, conn transport.Conn) {
 	}
 	defer s.unregister(sess)
 	w := proto.Welcome{
-		Server: Version, Caps: append([]string{proto.CapHooks, proto.CapE2E, proto.CapPins, proto.CapGroups, proto.CapRemind, proto.CapVoice, proto.CapVoiceTCP, proto.CapWatch, proto.CapAgent, proto.CapAgentKeyProof, proto.CapKeyEndorse, proto.CapIncarnation, proto.CapRetryAfter, proto.CapBlob}, s.inviteCaps()...), ServerID: s.st.serverID, User: user, Time: s.now(),
+		Server: Version, Caps: append([]string{proto.CapHooks, proto.CapE2E, proto.CapPins, proto.CapGroups, proto.CapRemind, proto.CapVoice, proto.CapVoiceTCP, proto.CapWatch, proto.CapAgent, proto.CapAgentKeyProof, proto.CapKeyEndorse, proto.CapIncarnation, proto.CapRetryAfter, proto.CapBlob, proto.CapSearchFilters}, s.inviteCaps()...), ServerID: s.st.serverID, User: user, Time: s.now(),
 		Agent: sess.agent, MaxUpload: uint64(s.maxUpload()),
 	}
 	if sess.passive {

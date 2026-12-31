@@ -58,6 +58,7 @@
 //	SetTopic(ctx, ch, topic) error; OpenDM(ctx, users) (proto.Channel, error)
 //	History(ctx, ch, before) (more bool, err error)  // older messages into the cache
 //	Search(ctx, q, ch) ([]proto.Message, error)        // server + decrypted e2e messages in the cache
+//	SearchWith(ctx, proto.SearchArgs)                  // Search with from/before/after/link filters
 //	In e2e channels Edit/Delete/React/Unreact send signed encs (encops.go); ErrNotEditable for
 //	messages that aren't our own verified ones (edit) or verified (react); E2ERejects() []string
 //	says why received ones were ignored

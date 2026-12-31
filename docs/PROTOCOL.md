@@ -76,7 +76,7 @@ The server key never rotates in v1; rotating means re-issuing invites.
 Effective caps = intersection of HELLO and WELCOME caps, except the server-advertised ones:
 a client never sends those in HELLO and they apply whenever WELCOME has them (`hooks`, `pins`,
 `groups`, `remind`, `team_invites`, `invite_manage`, `key_invites` and `member_invites` §4.1,
-`key_endorse` §13.2, `agent_key_proof` §15.2, `incarnation` §6, `blob1` §16; `key_hint` §4.1 goes the other way, HELLO only;
+`key_endorse` §13.2, `agent_key_proof` §15.2, `incarnation` §6, `blob1` §16, `search_filters` §5; `key_hint` §4.1 goes the other way, HELLO only;
 `passive` §4.3 echoes a HELLO request; `retry_after` §5 is an ordinary negotiated cap).
 Protocol version is the ALPN. (`voice_tcp` §14.4 and
 `watch1` §14.5 are advertised by both sides and need `voice1` too.)
@@ -303,7 +303,7 @@ session **before** the RES. The `seq` in a RES is informational: clients advance
 | `pin` / `unpin` | `{msg}` | `{seq}` (cap `pins`) |
 | `pins.list` | `{chan}` | `{msgs: [Message]}` — current pins, newest pin first (cap `pins`) |
 | `history` | `{chan, before: u64 (0 = latest), limit ≤ 200, thread?: u64}` | `{msgs: [Message], more: bool}` — with `thread`, that thread's replies only |
-| `search` | `{q: str, chan?: u64, limit ≤ 50}` | `{msgs: [Message]}` |
+| `search` | `{q: str, chan?: u64, from?: u64, before?: i64, after?: i64, link?: bool, limit ≤ 50}` | `{msgs: [Message]}` (`from`/`before`/`after`/`link`: cap `search_filters`, below) |
 | `read` | `{chan, seq}` | `{}` |
 | `chan.create` | `{name, private: bool, topic?: str, e2e?: bool}` | `{chan: Channel}` (`e2e`: §13.3) |
 | `chan.join` / `chan.leave` | `{chan}` | `{}` |
@@ -351,6 +351,12 @@ Rules:
 - **history/search** cover public channels and channels where the caller is
   currently a member; `history` on others → `forbidden`, `search` filters silently.
   Responses stop at `limit` or ~768 KiB of encoded messages, whichever comes first, but always hold at least one message: one too big on its own loses `renc` entries (from the end) until it fits.
+- **search filters** (cap `search_filters`): `from` keeps messages by that user, `before` those
+  with `time` < it, `after` those with `time` ≥ it (unix ms), `link` those whose body contains
+  `http://` or `https://` (ASCII case-insensitive). With at least one of them set, `q` may be
+  empty (no terms); `chan` alone isn't enough, and an empty `q` without one returns no messages.
+  Such a search (no terms) takes from the shared write-op bucket (§9). Older servers ignore
+  the fields, so clients apply the filters to the result as well.
 - **chan.join** works on public channels only (private → `forbidden`).
   **chan.add**: any member of a public channel; members of a private channel.
   Adding a current member is ok and emits nothing; a disabled or unknown user → `not_found`.
@@ -592,7 +598,7 @@ All sizes are UTF-8 bytes.
 - Rate limits (token buckets per user, `rate_limited` beyond): `send` burst 30, refill 3/s; `read`
   has its own bucket of burst 60, refill 5/s (agent sessions: their write bucket, §15.1) (so read markers in a busy channel never starve other
   writes; clients send at most one per channel per second); all other write ops share a bucket of
-  burst 60, refill 5/s. The bucket that refuses a request spends no token from it; with cap `retry_after` its error says
+  burst 60, refill 5/s (a `search` with filters and no terms takes from it too, §5). The bucket that refuses a request spends no token from it; with cap `retry_after` its error says
   when a token is back (`retry_after_ms`, §5).
 - `search.q` ≤ 256 B; only the first 8 terms are used.
 - Presence updates: at most 1/s per session, and only broadcast when state or status changes.

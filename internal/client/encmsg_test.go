@@ -775,6 +775,63 @@ func TestEncLocalSearch(t *testing.T) {
 	}
 }
 
+// Filters apply to the local search as the server applies them, and to
+// server results too, since a server without cap search_filters ignores them.
+func TestSearchFilters(t *testing.T) {
+	d := newEncDM(t, proto.Snapshot{Chans: []proto.Channel{{ID: general, Name: "general", Kind: proto.ChanPublic, Members: []uint64{alice, bob}}}})
+	post := func(ts int64, body string) uint64 {
+		return d.f.post(proto.Message{Chan: dm, Author: bob, Time: ts, Enc: sealAs(t, d.b1.dev, d.k1, 1, d.e1, plainMsg{T: "msg", TS: ts, Body: body})})
+	}
+	early := post(1000, "zebra plan")
+	link := post(2000, "zebra at HTTPS://x.example")
+	waitFor(t, "applied", func() bool { return lastSeq(t, d.c) >= link })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ids := func(a proto.SearchArgs) []uint64 {
+		t.Helper()
+		got, err := d.c.SearchWith(ctx, a)
+		if err != nil {
+			t.Fatalf("%+v: %v", a, err)
+		}
+		var out []uint64
+		for _, m := range got {
+			out = append(out, m.ID)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		a    proto.SearchArgs
+		want []uint64
+	}{
+		{proto.SearchArgs{Chan: dm, Link: true}, []uint64{link}},
+		{proto.SearchArgs{Chan: dm, Before: 2000}, []uint64{early}},
+		{proto.SearchArgs{Chan: dm, After: 2000}, []uint64{link}},
+		{proto.SearchArgs{Chan: dm, From: bob}, []uint64{link, early}},
+		{proto.SearchArgs{Chan: dm, From: alice}, nil},
+		{proto.SearchArgs{Chan: dm}, nil},
+	} {
+		if got := ids(tc.a); !slices.Equal(got, tc.want) {
+			t.Errorf("%+v: got %v, want %v", tc.a, got, tc.want)
+		}
+	}
+	if n := d.f.searched.Load(); n != 0 {
+		t.Fatalf("%d searches reached the server", n)
+	}
+
+	d.f.mu.Lock()
+	d.f.searchRes = proto.MsgsRes{Msgs: []proto.Message{
+		{ID: 900, Chan: general, Author: alice, Body: "zebra http://a.example", Time: 3000},
+		{ID: 901, Chan: general, Author: bob, Body: "zebra", Time: 3000},
+	}}
+	d.f.mu.Unlock()
+	if got := ids(proto.SearchArgs{Q: "zebra", Link: true}); !slices.Equal(got, []uint64{900, link}) {
+		t.Errorf("server results not filtered: %v", got)
+	}
+	if _, err := d.c.SearchWith(ctx, proto.SearchArgs{Link: true}); err == nil || !strings.Contains(err.Error(), "doesn't support") {
+		t.Errorf("filters without terms on a server without the cap: %v", err)
+	}
+}
+
 // A chan.join the server sends without an epoch that includes the new
 // member (honest adds carry one) doesn't make them a member for sealing:
 // nothing is sealed to their device, and the channel shows an alarm.

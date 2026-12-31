@@ -25,6 +25,7 @@ type fakeClient struct {
 	status      client.Status
 	users       []proto.User
 	addKeyErr   error // CreateInvite's answer
+	searched    []proto.SearchArgs
 	chans       []client.ChannelView
 	msgs        map[uint64][]client.Message
 	threads     map[uint64][]client.Message
@@ -260,7 +261,10 @@ func (f *fakeClient) History(ctx context.Context, ch, before uint64) (bool, erro
 	f.mu.Unlock()
 	return f.histMore, f.histErr
 }
-func (f *fakeClient) Search(ctx context.Context, q string, ch uint64) ([]proto.Message, error) {
+func (f *fakeClient) SearchWith(ctx context.Context, a proto.SearchArgs) ([]proto.Message, error) {
+	f.mu.Lock()
+	f.searched = append(f.searched, a)
+	f.mu.Unlock()
 	return []proto.Message{f.msgs[10][0].Message, f.threads[103][1].Message}, nil
 }
 func (f *fakeClient) CreateInvite(ctx context.Context, user uint64) (string, error) {

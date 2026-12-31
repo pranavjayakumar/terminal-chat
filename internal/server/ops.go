@@ -88,7 +88,7 @@ func (s *Server) dispatch(ctx context.Context, sess *session, op string, args pr
 	ok, retry := true, time.Duration(0)
 	if op == proto.OpRead && sess.agent == nil { // an agent keeps its own buckets (§15.1)
 		ok, retry = s.takeWait(s.rlimits, u.ID, 60, 5)
-	} else if writeOps[op] || op == proto.OpHuddleJoin || watchOn(op, args) {
+	} else if writeOps[op] || op == proto.OpHuddleJoin || watchOn(op, args) || scanSearch(op, args) {
 		ok, retry = s.allowWriteSess(sess)
 	}
 	s.mu.Unlock()
@@ -674,26 +674,59 @@ func trimBytes(msgs []proto.Message, more *bool) []proto.Message {
 	return msgs
 }
 
+// scanSearch reports whether a request is a search with filters but no
+// terms. Without the FTS index it can read every message, so unlike other
+// searches it takes from the write-op bucket.
+func scanSearch(op string, args proto.Raw) bool {
+	if op != proto.OpSearch {
+		return false
+	}
+	var a proto.SearchArgs
+	return proto.Unmarshal(args, &a) == nil && a.HasFilter() && ftsQuery(a.Q) == ""
+}
+
 func (s *Server) opSearch(ctx context.Context, u proto.User, a proto.SearchArgs) (any, error) {
 	if len(a.Q) > maxSearchQuery {
 		return nil, badRequest("search query too long")
 	}
 	q := ftsQuery(a.Q)
-	if q == "" {
-		return proto.MsgsRes{}, nil
+	if q == "" && !a.HasFilter() || a.From > math.MaxInt64 {
+		return proto.MsgsRes{}, nil // SQLite can't bind such a u64, and no user has it
 	}
 	limit := a.Limit
 	if limit <= 0 || limit > proto.MaxSearch {
 		limit = proto.MaxSearch
 	}
-	query := `SELECT ` + prefixCols("m.", msgCols) + ` FROM msg_fts f JOIN messages m ON m.id = f.rowid
-		JOIN channels c ON c.id = m.chan
-		WHERE msg_fts MATCH ? AND m.deleted = 0 AND c.e2e = 0
+	from := `messages m`
+	if q != "" {
+		from = `msg_fts f JOIN messages m ON m.id = f.rowid`
+	}
+	query := `SELECT ` + prefixCols("m.", msgCols) + ` FROM ` + from + ` JOIN channels c ON c.id = m.chan
+		WHERE m.deleted = 0 AND c.e2e = 0
 		AND (c.kind = 'public' OR EXISTS (SELECT 1 FROM membership x WHERE x.chan = m.chan AND x.user = ? AND x.leave_seq IS NULL))`
-	args := []any{q, u.ID}
+	args := []any{u.ID}
+	if q != "" {
+		query += ` AND msg_fts MATCH ?`
+		args = append(args, q)
+	}
 	if a.Chan != 0 {
 		query += ` AND m.chan = ?`
 		args = append(args, a.Chan)
+	}
+	if a.From != 0 {
+		query += ` AND m.author = ?`
+		args = append(args, a.From)
+	}
+	if a.Before != 0 {
+		query += ` AND m.time < ?`
+		args = append(args, a.Before)
+	}
+	if a.After != 0 {
+		query += ` AND m.time >= ?`
+		args = append(args, a.After)
+	}
+	if a.Link {
+		query += ` AND (m.body LIKE '%http://%' OR m.body LIKE '%https://%')`
 	}
 	query += ` ORDER BY m.id DESC LIMIT ?`
 	args = append(args, limit)
