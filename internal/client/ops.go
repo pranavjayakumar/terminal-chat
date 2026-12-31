@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/skailama/tc/internal/e2ecrypto"
@@ -713,12 +714,22 @@ func (c *Client) saveMsgs(ms []proto.Message) error {
 // server can't search. Newest first; results are not cached. Offline, only
 // the local part runs (ErrOffline if it finds nothing).
 func (c *Client) Search(ctx context.Context, q string, ch uint64) ([]proto.Message, error) {
-	local := c.searchLocal(q, ch, proto.MaxSearch)
-	if ch != 0 && c.needsEnc(ch) {
+	return c.SearchWith(ctx, proto.SearchArgs{Q: q, Chan: ch})
+}
+
+// SearchWith is Search with filters (a.Limit is ignored). Server results
+// are filtered here too: an older server ignores the filters.
+func (c *Client) SearchWith(ctx context.Context, a proto.SearchArgs) ([]proto.Message, error) {
+	a.Limit = proto.MaxSearch
+	local := c.searchLocal(a)
+	if a.Chan != 0 && c.needsEnc(a.Chan) {
 		return local, nil // the query of an encrypted channel never leaves this device
 	}
 	var r proto.MsgsRes
-	err := c.call(ctx, proto.OpSearch, proto.SearchArgs{Q: q, Chan: ch, Limit: proto.MaxSearch}, &r, nil)
+	err := c.requireCap(proto.CapSearchFilters, "search filters without search terms")
+	if err == nil || !errors.Is(err, ErrOffline) && strings.TrimSpace(a.Q) != "" {
+		err = c.call(ctx, proto.OpSearch, a, &r, nil)
+	}
 	if err != nil && (!errors.Is(err, ErrOffline) || len(local) == 0) {
 		return nil, err
 	}
@@ -726,7 +737,7 @@ func (c *Client) Search(ctx context.Context, q string, ch uint64) ([]proto.Messa
 	// they're not ours to trust. Local rows come first so they win ids.
 	out := local
 	for _, m := range r.Msgs {
-		if !c.needsEnc(m.Chan) {
+		if !c.needsEnc(m.Chan) && a.Filtered(m) {
 			out = append(out, m)
 		}
 	}

@@ -1108,10 +1108,10 @@ func newEncNonce() []byte {
 
 // searchLocal finds decrypted messages of encrypted channels in the cache
 // (the server can't search them): every term, case-insensitively for
-// ASCII, newest first.
-func (c *Client) searchLocal(q string, ch uint64, limit int) []proto.Message {
-	terms := strings.Fields(q)
-	if len(terms) == 0 {
+// ASCII, newest first, with a's filters applied as the server applies them.
+func (c *Client) searchLocal(a proto.SearchArgs) []proto.Message {
+	terms := strings.Fields(a.Q)
+	if len(terms) == 0 && !a.HasFilter() {
 		return nil
 	}
 	if len(terms) > 8 {
@@ -1123,11 +1123,26 @@ func (c *Client) searchLocal(q string, ch uint64, limit int) []proto.Message {
 		where += ` AND body LIKE ? ESCAPE '\'`
 		args = append(args, "%"+likeEscape(t)+"%")
 	}
-	if ch != 0 {
+	if a.Chan != 0 {
 		where += ` AND chan = ?`
-		args = append(args, ch)
+		args = append(args, a.Chan)
 	}
-	args = append(args, limit)
+	if a.From != 0 {
+		where += ` AND author = ?`
+		args = append(args, a.From)
+	}
+	if a.Before != 0 {
+		where += ` AND time < ?`
+		args = append(args, a.Before)
+	}
+	if a.After != 0 {
+		where += ` AND time >= ?`
+		args = append(args, a.After)
+	}
+	if a.Link {
+		where += ` AND (body LIKE '%http://%' OR body LIKE '%https://%')`
+	}
+	args = append(args, a.Limit)
 	rows, err := c.db.Query(`SELECT `+msgCols+` FROM msgs WHERE `+where+` ORDER BY id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil
