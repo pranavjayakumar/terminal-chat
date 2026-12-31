@@ -38,7 +38,7 @@ var commandTable = []cmdSpec{
 	{name: "topic", args: "text", desc: "set the topic (--clear removes it; none: show it)"},
 	{name: "name", args: "Display Name", desc: "set your display name (--clear removes it; none: show it)"},
 	{name: "dm", args: "@a @b", desc: "direct message (@me: your notes, where reminders land)"},
-	{name: "search", args: "terms", desc: "search; Enter jumps"},
+	{name: "search", args: "terms [filters]", desc: "from: in: has:link before: after:"},
 	{name: "pins", desc: "pinned messages here; Enter jumps"},
 	{name: "links", desc: "links posted here lately; Enter opens, y copies"},
 	{name: "read-all", desc: "mark every channel read"},

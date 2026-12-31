@@ -80,7 +80,7 @@ type Backend interface {
 	SetTopic(ctx context.Context, ch uint64, topic string) error
 	OpenDM(ctx context.Context, users []uint64) (proto.Channel, error)
 	History(ctx context.Context, ch, before uint64) (bool, error)
-	Search(ctx context.Context, q string, ch uint64) ([]proto.Message, error)
+	SearchWith(ctx context.Context, a proto.SearchArgs) ([]proto.Message, error)
 	CreateInvite(ctx context.Context, user uint64) (string, error)
 	CreateTeamInvite(ctx context.Context, uses int, ttl time.Duration) (proto.InviteRes, error)
 	DisableUser(ctx context.Context, user uint64) error

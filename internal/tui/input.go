@@ -689,15 +689,20 @@ func (m *Model) runCommand(s string) (tea.Cmd, error) {
 		}
 		return m.showPins(ch), nil
 	case "search":
-		if c.rest == "" {
-			return nil, errors.New("usage: /search terms")
+		sq, err := parseSearch(c.rest, m.now().Location())
+		if err != nil {
+			return nil, err
+		}
+		a, err := m.searchArgs(sq)
+		if err != nil {
+			return nil, err
 		}
 		q := c.rest
 		ctx := m.ctx
 		return func() tea.Msg {
 			ctx, cancel := context.WithTimeout(ctx, reqTimeout)
 			defer cancel()
-			res, err := be.Search(ctx, q, 0)
+			res, err := be.SearchWith(ctx, a)
 			return searchMsg{q, res, err}
 		}, nil
 	}
